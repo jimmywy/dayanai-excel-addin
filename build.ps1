@@ -82,7 +82,9 @@ function Resolve-OfficeAssembly([string]$fileName, [string]$explicitDir, [string
         'C:\Program Files (x86)\Microsoft.NET\Primary Interop Assemblies'
     ) | Where-Object { Test-Path $_ }
     foreach ($root in $vsRoots) {
-        $hit = Get-ChildItem -Path $root -Filter $fileName -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+        $hit = Get-ChildItem -Path $root -Filter $fileName -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch 'ADL Tools' } |
+            Select-Object -First 1
         if ($hit) { return $hit.FullName }
     }
     $gacDir = Join-Path $env:WINDIR 'assembly'

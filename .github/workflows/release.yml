@@ -61,13 +61,20 @@ jobs:
             "$env:WINDIR\assembly"
           ) | Where-Object { Test-Path $_ }
           foreach ($r in $roots) {
-            if (Get-ChildItem -Path $r -Filter 'Microsoft.Office.Interop.Excel.dll' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1) {
-              $foundXl = $true; break
+            $hits = Get-ChildItem -Path $r -Filter 'Microsoft.Office.Interop.Excel.dll' -Recurse -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -notmatch 'ADL Tools' }
+            foreach ($h in $hits) {
+              try {
+                if ([System.Reflection.AssemblyName]::GetAssemblyName($h.FullName).Version.Major -ge 15) {
+                  $foundXl = $true; break
+                }
+              } catch { }
             }
+            if ($foundXl) { break }
           }
           "has_office=$foundXl" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           if (-not $foundXl) {
-            Write-Warning "Hosted runner lacks Microsoft Office PIAs; upload the locally tested release binary from build.ps1 manually via GitHub Releases UI."
+            Write-Warning "Hosted runner lacks Office v15+ PIAs; pre-built Setup EXE is uploaded directly via GitHub Releases."
           }
 
       - name: Compile Installer Package (when runner has official MS Office PIAs)
