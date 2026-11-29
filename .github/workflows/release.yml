@@ -1,0 +1,96 @@
+name: CI & Kernel Verification
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kernel-and-installer-ci:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run zero-Excel SQL Kernel & SQLite Cutoff Tests + Installer Syntax Verification
+        shell: pwsh
+        run: |
+          ./build.ps1 -TestKernelOnly
+
+      - name: Static Secret & Personal Path Hygiene Check
+        shell: pwsh
+        run: |
+          $files = git ls-files
+          $patterns = @('AIza[0-9A-Za-z_-]{20,}', 'AQ\.[0-9A-Za-z_-]{12,}', 'gen-lang-client-\d+', 'C:\\Users\\Administrator')
+          foreach ($f in $files) {
+            if ($f -match '\.(sqlite|csv|png|jpg|exe|dll|zip)$') { continue }
+            $txt = Get-Content -Path $f -Raw -ErrorAction SilentlyContinue
+            foreach ($p in $patterns) {
+              if ($txt -match $p) {
+                throw "Hygiene check matched pattern '$p' in tracked file: $f"
+              }
+            }
+          }
+          Write-Host "Hygiene scan clean across $($files.Count) tracked files."
+
+  package-release-if-office-available:
+    needs: kernel-and-installer-ci
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Probe Microsoft Office / VS VSTO PIA References
+        id: probe
+        shell: pwsh
+        run: |
+          $foundXl = $false
+          $roots = @(
+            'C:\Program Files\Microsoft Visual Studio',
+            'C:\Program Files (x86)\Microsoft Visual Studio',
+            'C:\Program Files (x86)\Microsoft.NET\Primary Interop Assemblies',
+            "$env:WINDIR\assembly"
+          ) | Where-Object { Test-Path $_ }
+          foreach ($r in $roots) {
+            if (Get-ChildItem -Path $r -Filter 'Microsoft.Office.Interop.Excel.dll' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1) {
+              $foundXl = $true; break
+            }
+          }
+          "has_office=$foundXl" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          if (-not $foundXl) {
+            Write-Warning "Hosted runner lacks Microsoft Office PIAs; upload the locally tested release binary from build.ps1 manually via GitHub Releases UI."
+          }
+
+      - name: Compile Installer Package (when runner has official MS Office PIAs)
+        if: steps.probe.outputs.has_office == 'true'
+        shell: pwsh
+        run: |
+          ./build.ps1
+
+      - name: Upload Build Artifact
+        if: steps.probe.outputs.has_office == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: DataPrism-DaYanAI-Excel-Setup
+          path: |
+            release/DataPrism-Excel-Plugin-Setup.exe
+            release/SHA256SUMS.txt
+
+      - name: Publish GitHub Release on Tag
+        if: steps.probe.outputs.has_office == 'true' && startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/DataPrism-Excel-Plugin-Setup.exe
+            release/SHA256SUMS.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

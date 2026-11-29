@@ -1,0 +1,25 @@
+# Build outputs & installers (uploaded via GitHub Releases, not tracked in git)
+dist/
+release/
+bin/
+obj/
+
+# Legacy/local encryption or credential files (never commit!)
+keys/
+*.vlt
+*.lic
+*.pfx
+*.key
+*.pem
+ai_office_config.json
+
+# IDE / OS / temp artifacts
+.vs/
+*.user
+*.suo
+*.log
+suite_out.txt
+suite_err.txt
+Thumbs.db
+.DS_Store
+node_modules/
