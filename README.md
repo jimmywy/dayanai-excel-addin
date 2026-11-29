@@ -1,5 +1,7 @@
 # 大岩AI
 
+> 📦 **直接下载 `.exe` 安装程序**：请前往本仓库右侧 **[Releases 最新版本](https://github.com/jimmywy/dayanai-excel-addin/releases/latest)** 下载免编译一键安装包 `DataPrism-Excel-Plugin-Setup.exe`（`main` 分支仅托管源码，不直接存放编译产物）。
+
 在 Windows 桌面 Excel 里，用**大白话 + AI** 完成表格处理、公式与取数，用 **SQL 逐环节定位查询** 保证加工质量，并一键交付可外发的标准格式报表。
 
 ---

@@ -106,6 +106,8 @@ namespace DataPrism.Tests
             string sqlPath = scriptPath + ".sql";
             string wrapperPy =
                 "import sqlite3, sys\n" +
+                "if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(encoding='utf-8')\n" +
+                "if hasattr(sys.stderr, 'reconfigure'): sys.stderr.reconfigure(encoding='utf-8')\n" +
                 "con = sqlite3.connect(sys.argv[1])\n" +
                 "sql = open(sys.argv[2], encoding='utf-8').read()\n" +
                 "cur = con.execute(sql)\n" +
@@ -130,6 +132,7 @@ namespace DataPrism.Tests
                     UseShellExecute = false,
                     CreateNoWindow = true
                 };
+                psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
                 using (Process p = Process.Start(psi))
                 {
                     string stdout = p.StandardOutput.ReadToEnd();
